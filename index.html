@@ -1,0 +1,1828 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>LH Escala</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#0B1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LH Escala">
+<script src="xlsx.full.min.js"></script>
+<style>
+  @font-face{font-family:'Oswald';font-weight:500;font-display:swap;src:url(fonts/oswald-latin-500-normal.woff2) format('woff2');}
+  @font-face{font-family:'Oswald';font-weight:600;font-display:swap;src:url(fonts/oswald-latin-600-normal.woff2) format('woff2');}
+  @font-face{font-family:'Oswald';font-weight:700;font-display:swap;src:url(fonts/oswald-latin-700-normal.woff2) format('woff2');}
+  @font-face{font-family:'IBM Plex Mono';font-weight:400;font-display:swap;src:url(fonts/ibm-plex-mono-latin-400-normal.woff2) format('woff2');}
+  @font-face{font-family:'IBM Plex Mono';font-weight:500;font-display:swap;src:url(fonts/ibm-plex-mono-latin-500-normal.woff2) format('woff2');}
+  @font-face{font-family:'IBM Plex Mono';font-weight:600;font-display:swap;src:url(fonts/ibm-plex-mono-latin-600-normal.woff2) format('woff2');}
+  :root{
+    --bg:#0B1220;
+    --panel:#141C2E;
+    --panel2:#1C2740;
+    --line:#28324A;
+    --amber:#F5A623;
+    --amber-dim:#8A6A2A;
+    --cyan:#4FD1C5;
+    --red:#E8493A;
+    --text:#E6EAF2;
+    --muted:#7C8AA5;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse at top, #131C30 0%, var(--bg) 60%);
+    color:var(--text);
+    font-family:'IBM Plex Mono',monospace;
+    min-height:100vh;
+    padding-bottom:60px;
+  }
+  h1,h2,h3,.display{font-family:'Oswald',sans-serif; letter-spacing:.02em; text-transform:uppercase;}
+
+  /* HEADER */
+  header{
+    padding:22px 18px 14px;
+    border-bottom:1px solid var(--line);
+    position:sticky; top:0; z-index:20;
+    background:rgba(11,18,32,.94);
+    backdrop-filter:blur(6px);
+  }
+  .eyebrow{font-size:11px; color:var(--muted); letter-spacing:.18em; text-transform:uppercase;}
+  h1{font-size:26px; margin:2px 0 10px; color:var(--text); font-weight:700;}
+  .status-row{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+  .toggle-turno{
+    display:flex; align-items:center; gap:8px;
+    background:var(--panel2); border:1px solid var(--line);
+    padding:6px 12px; border-radius:20px; cursor:pointer;
+    font-size:12px; user-select:none;
+  }
+  .dot{width:9px; height:9px; border-radius:50%; background:var(--red); box-shadow:0 0 8px var(--red);}
+  .dot.on{background:var(--amber); box-shadow:0 0 10px var(--amber);}
+  .datebox{font-size:12px; color:var(--muted);}
+
+  /* TABS */
+  nav.tabs{
+    display:flex; gap:4px; padding:12px 18px 0; overflow-x:auto;
+  }
+  nav.tabs button{
+    background:none; border:none; color:var(--muted);
+    font-family:'Oswald',sans-serif; text-transform:uppercase; letter-spacing:.05em;
+    font-size:13px; padding:10px 14px; cursor:pointer; white-space:nowrap;
+    border-bottom:2px solid transparent;
+  }
+  nav.tabs button.active{color:var(--amber); border-bottom-color:var(--amber);}
+
+  main{padding:18px;}
+  section{display:none;}
+  section.active{display:block;}
+
+  /* PAINEL DA EQUIPE (signature element) */
+  .equipe-slots{display:grid; grid-template-columns:1fr 1fr; gap:8px;}
+  @media(max-width:420px){.equipe-slots{grid-template-columns:1fr;}}
+  .doca{
+    position:relative; border-radius:10px; overflow:hidden;
+    border:1px solid var(--line);
+    background:
+      repeating-linear-gradient(180deg, #17203380 0px, #17203380 8px, #131A2A80 8px, #131A2A80 16px),
+      var(--panel);
+    padding:16px 16px 14px; margin-bottom:22px;
+  }
+  .doca .lightstrip{
+    position:absolute; top:0; left:0; right:0; height:4px;
+    background:var(--line);
+  }
+  .doca.aberta .lightstrip{background:linear-gradient(90deg, var(--amber), #ffd580, var(--amber)); box-shadow:0 0 12px var(--amber);}
+  .doca-head{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px;}
+  .doca-head .num{font-family:'Oswald',sans-serif; font-size:15px; color:var(--amber); font-weight:600;}
+  .doca-head .cap{font-size:11px; color:var(--muted);}
+  .slot{
+    display:flex; align-items:center; justify-content:space-between;
+    background:var(--panel2); border:1px solid var(--line); border-radius:6px;
+    padding:9px 10px; margin-bottom:6px; font-size:13px; cursor:pointer;
+  }
+  .slot:hover{border-color:var(--amber-dim);}
+  .slot .nome{color:var(--text);}
+  .slot .nome.empty{color:var(--muted); font-style:italic;}
+  .slot .tag{font-size:10px; padding:2px 6px; border-radius:4px; letter-spacing:.05em;}
+  .tag.fixo{background:#1F3B33; color:var(--cyan);}
+  .tag.variavel{background:#3B2F1F; color:var(--amber);}
+  .slot .conflict{color:var(--red); font-size:10px; margin-left:6px;}
+
+  /* CARDS/LISTS */
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:12px;}
+  .card h3{font-size:14px; margin:0 0 10px; color:var(--muted); font-weight:600;}
+  .row{display:flex; justify-content:space-between; align-items:center; padding:8px 0; border-bottom:1px solid var(--line); font-size:13px;}
+  .row:last-child{border-bottom:none;}
+  .row .meta{color:var(--muted); font-size:11px;}
+  .btn{
+    background:var(--amber); color:#1A1200; border:none; border-radius:6px;
+    padding:9px 14px; font-family:'Oswald',sans-serif; text-transform:uppercase;
+    font-size:12px; letter-spacing:.04em; cursor:pointer; font-weight:600;
+  }
+  .btn.secondary{background:var(--panel2); color:var(--text); border:1px solid var(--line);}
+  .btn.danger{background:var(--red); color:#fff;}
+  .btn.small{padding:5px 9px; font-size:10px;}
+  input,select{
+    background:var(--panel2); border:1px solid var(--line); color:var(--text);
+    border-radius:6px; padding:9px 10px; font-family:'IBM Plex Mono',monospace; font-size:13px; width:100%;
+  }
+  label{font-size:11px; color:var(--muted); display:block; margin-bottom:4px; margin-top:10px; text-transform:uppercase; letter-spacing:.04em;}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+
+  /* FOLGAS TABLE */
+  table{width:100%; border-collapse:collapse; font-size:12px;}
+  th,td{padding:8px 6px; text-align:center; border-bottom:1px solid var(--line);}
+  th{color:var(--muted); font-weight:500; font-size:10px; text-transform:uppercase;}
+  td.nome-col, th.nome-col{text-align:left; color:var(--text);}
+  td.off{color:var(--red); font-size:16px;}
+  td.off::after{content:"●";}
+  td.work::after{content:"·"; color:var(--line);}
+  .today-col{background:#1C2740;}
+
+  /* MODAL */
+  .overlay{
+    position:fixed; inset:0; background:rgba(5,8,16,.75); z-index:50;
+    display:none; align-items:flex-end; justify-content:center;
+  }
+  .overlay.show{display:flex;}
+  .modal{
+    background:var(--panel); border:1px solid var(--line); border-radius:14px 14px 0 0;
+    width:100%; max-width:480px; padding:18px; max-height:82vh; overflow-y:auto;
+  }
+  .modal h3{margin-top:0;}
+  .search-item{
+    padding:10px; border-bottom:1px solid var(--line); cursor:pointer;
+    display:flex; justify-content:space-between; align-items:center; font-size:13px;
+  }
+  .search-item:hover{background:var(--panel2);}
+  .close-x{float:right; background:none; border:none; color:var(--muted); font-size:18px; cursor:pointer;}
+
+  .empty-state{color:var(--muted); font-size:13px; padding:20px 0; text-align:center;}
+  .banner{
+    background:#3B2F1F; border:1px solid var(--amber-dim); color:var(--amber);
+    border-radius:8px; padding:10px 12px; font-size:12px; margin-bottom:16px;
+  }
+  .lock-note{font-size:11px; color:var(--muted); margin-top:6px;}
+  .alert-card{background:#3B1F1F; border:1px solid #8A2A2A; color:#FF8A80; border-radius:8px; padding:10px 12px; font-size:12px; margin-bottom:8px;}
+  .alert-card.info{background:#3B2F1F; border-color:var(--amber-dim); color:var(--amber);}
+
+  /* APP INSTALADO: entalhe, barra inferior e toque */
+  html{-webkit-text-size-adjust:100%;}
+  body{-webkit-tap-highlight-color:transparent; overscroll-behavior-y:none; padding-bottom:calc(60px + env(safe-area-inset-bottom));}
+  header{padding-top:calc(22px + env(safe-area-inset-top));}
+  .modal{padding-bottom:calc(18px + env(safe-area-inset-bottom));}
+  /* 16px evita o zoom automático do iPhone ao tocar num campo */
+  input,select,textarea{font-size:16px !important;}
+  input[type=checkbox]{width:20px; height:20px; flex:none; padding:0; accent-color:var(--amber);}
+  .btn{min-height:44px;} .btn.small{min-height:36px; padding:5px 12px; font-size:11px;}
+  .close-x{min-width:44px; min-height:44px; margin:-10px -10px 0 0;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Hub · Turno noturno</div>
+  <h1 id="pageTitle">LH — Descarregamento</h1>
+  <div class="status-row">
+    <div class="toggle-turno" id="turnoToggle">
+      <span class="dot" id="turnoDot"></span>
+      <span id="turnoLabel">Fechada</span>
+    </div>
+    <span class="datebox" id="dateBox"></span>
+    <span class="datebox">· início 23h</span>
+  </div>
+</header>
+
+<nav class="tabs">
+  <button data-tab="escala" class="active">Escala</button>
+  <button data-tab="equipe">Equipe</button>
+  <button data-tab="times">Times</button>
+  <button data-tab="folgas">Folgas</button>
+  <button data-tab="responsaveis">Responsáveis</button>
+</nav>
+
+<main>
+
+  <section id="tab-escala" class="active">
+    <div class="banner" id="instalarBanner" style="display:none;">📲 Para instalar no iPhone: toque em <b>Compartilhar</b> e depois em <b>Adicionar à Tela de Início</b>. Instale antes de cadastrar a equipe — o app instalado começa com os dados zerados.</div>
+    <div class="banner" id="storageBanner">Dados compartilhados: qualquer pessoa com este app vê e — se estiver em modo edição — altera a escala.</div>
+
+    <div class="card" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+      <button class="btn secondary small" id="prevDayBtn">◀</button>
+      <div style="text-align:center;">
+        <div style="font-family:'Oswald',sans-serif; font-size:14px; color:var(--amber);" id="viewDateLabel">Hoje</div>
+        <button class="btn secondary small" id="todayBtn" style="margin-top:4px;">Hoje</button>
+      </div>
+      <button class="btn secondary small" id="nextDayBtn">▶</button>
+    </div>
+
+    <div id="alertasWrap"></div>
+    <div class="lock-note" id="folgaHojeNote" style="margin-bottom:10px;"></div>
+
+    <button class="btn" id="autoFillBtn" style="width:100%; margin-bottom:10px; background:var(--cyan); color:#082421;">⚡ Preencher automaticamente</button>
+    <div id="docasWrap"></div>
+
+    <div class="card">
+      <h3 style="margin:0 0 10px;">🧱 Layout e Bancadas</h3>
+      <div id="layoutWrap"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">📦 Time Volumoso</h3>
+        <div class="toggle-turno" id="volumosoToggle" style="margin:0;">
+          <span class="dot" id="volumosoDot"></span>
+          <span id="volumosoLabel">Não tem hoje</span>
+        </div>
+      </div>
+      <div id="volumosoWrap" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="card">
+      <h3>Extras da noite</h3>
+      <div id="extrasList"></div>
+      <button class="btn secondary" id="addExtraBtn" style="margin-top:8px;">+ adicionar à noite</button>
+    </div>
+    <button class="btn" id="shareWhatsBtn" style="width:100%; background:#25D366; color:#08210F;">📲 Compartilhar escala no WhatsApp</button>
+  </section>
+
+  <section id="tab-equipe">
+    <div class="card">
+      <h3>Funcionários do LH</h3>
+      <div id="equipeList"><div class="empty-state">Nenhum funcionário cadastrado ainda.</div></div>
+    </div>
+    <div class="grid2">
+      <button class="btn" id="addFuncBtn">+ novo funcionário</button>
+      <button class="btn secondary" id="importBtn">📥 Importar planilha</button>
+    </div>
+    <button class="btn secondary" id="exportBtn" style="width:100%; margin-top:10px;">📤 Exportar planilha</button>
+  </section>
+
+  <section id="tab-times">
+    <div class="banner">Monte times fixos (Equipe 1, Equipe 2...) com as pessoas que sempre trabalham juntas. Na hora de escalar, é só tocar em "Escalar esse time" que ele preenche a equipe da noite de uma vez.</div>
+    <div id="timesList"><div class="empty-state">Nenhum time criado ainda.</div></div>
+    <button class="btn" id="addTimeBtn" style="width:100%; margin-top:10px;">+ novo time</button>
+  </section>
+
+  <section id="tab-folgas">
+    <div class="card">
+      <h3>Folgas fixas da semana</h3>
+      <div style="overflow-x:auto;">
+        <table id="folgasTable"></table>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-responsaveis">
+    <div class="card">
+      <h3>Modo edição</h3>
+      <p style="font-size:12px; color:var(--muted); margin-top:0;">Selecione seu nome para liberar edição da escala e da equipe neste aparelho.</p>
+      <select id="respSelect">
+        <option value="">— visualização apenas —</option>
+        <option value="Nonato">Nonato</option>
+        <option value="Donizete">Donizete</option>
+        <option value="Jhon Sena">Jhon Sena</option>
+      </select>
+      <div class="lock-note" id="lockNote">Modo visualização: você pode ver a escala, mas não editar.</div>
+    </div>
+
+    <div class="card">
+      <h3>Backup completo</h3>
+      <p style="font-size:12px; color:var(--muted); margin-top:0;">
+        Os dados ficam só neste celular. Use o backup pra não perder nada e pra passar tudo (equipe, times, escalas, revezamento) pra outro celular: envie o arquivo, por exemplo pelo WhatsApp, e restaure lá.
+      </p>
+      <div class="grid2">
+        <button class="btn secondary" id="backupExportBtn">📤 Enviar backup</button>
+        <button class="btn secondary" id="backupCopyBtn">📋 Copiar backup</button>
+      </div>
+      <button class="btn secondary" id="backupImportBtnTrigger" style="width:100%; margin-top:8px;">⬆️ Restaurar backup (arquivo)</button>
+      <button class="btn secondary" id="backupImportPasteBtnTrigger" style="width:100%; margin-top:8px;">📋 Restaurar backup (colar texto)</button>
+      <input type="file" id="backupImportFile" accept=".json" style="display:none;">
+      <div class="lock-note" id="backupNote"></div>
+    </div>
+  </section>
+
+</main>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <button class="close-x" id="closeModal">✕</button>
+    <h3 id="modalTitle">Selecionar funcionário</h3>
+    <input type="text" id="modalSearch" placeholder="Buscar por nome...">
+    <div id="modalList" style="margin-top:10px;"></div>
+  </div>
+</div>
+
+<div class="overlay" id="funcOverlay">
+  <div class="modal">
+    <button class="close-x" id="closeFuncModal">✕</button>
+    <h3 id="funcModalTitle">Novo funcionário</h3>
+    <label>Nome</label>
+    <input type="text" id="fNome" placeholder="Nome completo" style="text-transform:uppercase;">
+    <label>Tipo</label>
+    <select id="fTipo">
+      <option value="fixo">Fixo (função fixa)</option>
+      <option value="variavel">Variável (roda entre postos)</option>
+    </select>
+    <label>Escala</label>
+    <select id="fEscala">
+      <option value="6x1">6x1 — 1 folga por semana</option>
+      <option value="5x2">5x2 — 2 folgas por semana</option>
+    </select>
+    <label id="fFolgaLabel">Dia(s) de folga fixa</label>
+    <div id="fFolgaCheckboxes" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:4px;">
+      <label style="display:flex; align-items:center; gap:4px; margin:0; text-transform:none;"><input type="checkbox" value="0" class="folgaChk"> Dom</label>
+      <label style="display:flex; align-items:center; gap:4px; margin:0; text-transform:none;"><input type="checkbox" value="1" class="folgaChk"> Seg</label>
+      <label style="display:flex; align-items:center; gap:4px; margin:0; text-transform:none;"><input type="checkbox" value="2" class="folgaChk"> Ter</label>
+      <label style="display:flex; align-items:center; gap:4px; margin:0; text-transform:none;"><input type="checkbox" value="3" class="folgaChk"> Qua</label>
+      <label style="display:flex; align-items:center; gap:4px; margin:0; text-transform:none;"><input type="checkbox" value="4" class="folgaChk"> Qui</label>
+      <label style="display:flex; align-items:center; gap:4px; margin:0; text-transform:none;"><input type="checkbox" value="5" class="folgaChk"> Sex</label>
+      <label style="display:flex; align-items:center; gap:4px; margin:0; text-transform:none;"><input type="checkbox" value="6" class="folgaChk"> Sáb</label>
+    </div>
+    <div class="lock-note" id="folgaCountNote"></div>
+    <div class="grid2" style="margin-top:16px;">
+      <button class="btn secondary" id="deleteFuncBtn" style="display:none;">Remover</button>
+      <button class="btn" id="saveFuncBtn">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="timeOverlay">
+  <div class="modal">
+    <button class="close-x" id="closeTimeModal">✕</button>
+    <h3 id="timeModalTitle">Novo time</h3>
+    <label>Nome do time</label>
+    <input type="text" id="tNome" placeholder="Equipe 1">
+    <label style="margin-top:14px;">Membros</label>
+    <div id="tMembrosList" style="max-height:280px; overflow-y:auto; margin-top:6px;"></div>
+    <div class="grid2" style="margin-top:16px;">
+      <button class="btn secondary" id="deleteTimeBtn" style="display:none;">Remover</button>
+      <button class="btn" id="saveTimeBtn">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="importOverlay">
+  <div class="modal">
+    <button class="close-x" id="closeImportModal">✕</button>
+    <h3>Importar equipe</h3>
+    <p style="font-size:12px; color:var(--muted); margin-top:0;">
+      Envie o arquivo do Google Sheets/Excel (baixe como .xlsx ou .csv) ou copie as células da planilha e cole abaixo.
+      Colunas esperadas: <b>Nome, Tipo (fixo/variável), Escala (6x1/5x2), Folga (dias)</b>.
+    </p>
+    <label>Arquivo (.xlsx / .csv)</label>
+    <input type="file" id="importFile" accept=".xlsx,.xls,.csv">
+    <label style="margin-top:14px;">Ou cole aqui (copiado do Sheets/Excel)</label>
+    <textarea id="importPaste" rows="6" style="width:100%; background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:6px; padding:9px 10px; font-family:'IBM Plex Mono',monospace; font-size:12px;" placeholder="Nome	Tipo	Escala	Folga
+João Silva	fixo	6x1	Domingo
+Maria Souza	variavel	5x2	Sábado, Domingo"></textarea>
+    <div id="importPreview" style="margin-top:12px; font-size:12px;"></div>
+    <div class="grid2" style="margin-top:14px;">
+      <button class="btn secondary" id="importPreviewBtn">Pré-visualizar</button>
+      <button class="btn" id="importConfirmBtn" style="display:none;">Confirmar importação</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="confirmOverlay">
+  <div class="modal" style="max-width:380px;">
+    <p id="confirmMsg" style="font-size:14px; margin-top:4px;"></p>
+    <div class="grid2" style="margin-top:14px;">
+      <button class="btn secondary" id="confirmCancelBtn">Cancelar</button>
+      <button class="btn" id="confirmOkBtn">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="whatsOverlay">
+  <div class="modal">
+    <button class="close-x" id="closeWhatsModal">✕</button>
+    <h3>Pré-visualizar mensagem</h3>
+    <textarea id="whatsText" rows="14" style="width:100%; background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:6px; padding:9px 10px; font-family:'IBM Plex Mono',monospace; font-size:12px;"></textarea>
+    <button class="btn" id="sendWhatsBtn" style="width:100%; margin-top:12px; background:#25D366; color:#08210F;">📲 Enviar no WhatsApp</button>
+  </div>
+</div>
+
+<div class="overlay" id="exportOverlay">
+  <div class="modal">
+    <button class="close-x" id="closeExportModal">✕</button>
+    <h3>Exportar equipe</h3>
+    <p style="font-size:12px; color:var(--muted); margin-top:0;">Baixe um arquivo .xlsx pra abrir no Google Sheets/Excel, ou copie e cole direto na planilha.</p>
+    <div id="exportPreview" style="margin-bottom:12px;"></div>
+    <div class="grid2">
+      <button class="btn secondary" id="exportCopyBtn">📋 Copiar dados</button>
+      <button class="btn" id="exportDownloadBtn">⬇️ Baixar .xlsx</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="manualCopyOverlay">
+  <div class="modal">
+    <button class="close-x" id="closeManualCopyModal">✕</button>
+    <h3 id="manualCopyTitle">Copiar dados</h3>
+    <p style="font-size:12px; color:var(--muted); margin-top:0;">Toque no texto abaixo, selecione tudo e copie manualmente (o botão de copiar automático não funcionou nesse aparelho). Depois é só colar no WhatsApp, Notas, Google Keep, etc.</p>
+    <textarea id="manualCopyText" rows="10" readonly style="width:100%; background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:6px; padding:9px 10px; font-family:'IBM Plex Mono',monospace; font-size:11px;"></textarea>
+    <button class="btn" id="manualCopyRetryBtn" style="width:100%; margin-top:10px;">Tentar copiar automaticamente de novo</button>
+  </div>
+</div>
+
+<div class="overlay" id="backupPasteOverlay">
+  <div class="modal">
+    <button class="close-x" id="closeBackupPasteModal">✕</button>
+    <h3>Restaurar backup (colar texto)</h3>
+    <p style="font-size:12px; color:var(--muted); margin-top:0;">Cole aqui o texto que você copiou com "📋 Copiar backup".</p>
+    <textarea id="backupPasteText" rows="10" style="width:100%; background:var(--panel2); border:1px solid var(--line); color:var(--text); border-radius:6px; padding:9px 10px; font-family:'IBM Plex Mono',monospace; font-size:11px;" placeholder='{"versao":1,...}'></textarea>
+    <button class="btn" id="backupPasteConfirmBtn" style="width:100%; margin-top:10px;">Restaurar</button>
+  </div>
+</div>
+
+<script>
+const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const DIAS_ABR = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const NUM_SLOTS_EQUIPE = 8;
+const NUM_SLOTS_VOLUMOSO = 6;
+const NUM_SLOTS_LAYOUT = 1;
+const SHARED = true;
+const TEM_NUVEM = (typeof window.storage !== 'undefined');
+
+let state = {
+  funcionarios: [],       // {id, nome, tipo, escala:'6x1'|'5x2', folgas:[dia,...]}
+  aberta: false,
+  escala: {},              // { 'YYYY-MM-DD': { equipe:[ids...], extras:[ids], volumosoAtivo:false, volumoso:[ids] } }
+  rotacao: {},             // { funcId: 'YYYY-MM-DD' ultima vez escalado (variáveis) }
+  editor: localStorage.getItem('lh_editor') || '',
+  viewDate: null,           // data sendo visualizada/editada; null = hoje
+  contagem: {},             // { funcId: total de noites trabalhadas no histórico }
+  streak: {},               // { funcId: dias seguidos trabalhando até hoje }
+  times: []                 // [{id, nome, membros:[funcId,...]}]
+};
+
+let editingFuncId = null;
+let editingTimeId = null;
+let modalTarget = null; // {slotIndex} | {extra:true}
+
+function todayKey(){
+  // Data local do aparelho (toISOString usa UTC e virava o dia às 21h no Brasil)
+  const d = new Date();
+  const p = n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
+}
+function todayWeekday(){
+  return new Date().getDay();
+}
+function viewDateKey(){ return state.viewDate || todayKey(); }
+function weekdayOfKey(key){ return new Date(key+'T12:00:00').getDay(); }
+function shiftEndWeekdayOfKey(key){ return (weekdayOfKey(key) + 1) % 7; }
+// Modal de confirmação próprio (mais confiável que confirm() nativo dentro do app)
+function confirmDialog(msg){
+  return new Promise(resolve=>{
+    document.getElementById('confirmMsg').textContent = msg;
+    const overlay = document.getElementById('confirmOverlay');
+    overlay.classList.add('show');
+    const okBtn = document.getElementById('confirmOkBtn');
+    const cancelBtn = document.getElementById('confirmCancelBtn');
+    function cleanup(result){
+      overlay.classList.remove('show');
+      okBtn.removeEventListener('click', onOk);
+      cancelBtn.removeEventListener('click', onCancel);
+      resolve(result);
+    }
+    function onOk(){ cleanup(true); }
+    function onCancel(){ cleanup(false); }
+    okBtn.addEventListener('click', onOk);
+    cancelBtn.addEventListener('click', onCancel);
+  });
+}
+// O turno começa às 23h e vira a madrugada, então o turno que COMEÇA num dia
+// "pertence" ao dia seguinte (é quando ele termina). Ex: folga na segunda
+// significa que a pessoa não trabalha no turno domingo->segunda, mas
+// trabalha no turno segunda->terça.
+function shiftEndWeekday(){
+  return shiftEndWeekdayOfKey(viewDateKey());
+}
+
+// Camada de armazenamento: usa a nuvem do Claude quando disponível (compartilhada
+// entre todos que abrirem o app), e cai para o armazenamento do próprio aparelho
+// quando o app é aberto fora do Claude (arquivo baixado, por exemplo).
+async function storageGet(key){
+  if(TEM_NUVEM){
+    try{
+      const r = await window.storage.get(key, SHARED);
+      if(r && r.value != null) return r.value;
+    }catch(e){
+      // chave ainda não existe na nuvem ou falhou — tenta a reserva local abaixo
+    }
+  }
+  return localStorage.getItem(key);
+}
+async function storageSet(key, value){
+  let cloudOk = true;
+  if(TEM_NUVEM){
+    try{
+      const r = await window.storage.set(key, value, SHARED);
+      if(!r) cloudOk = false;
+    }catch(e){
+      console.error('Falha ao salvar na nuvem, usando reserva local:', e);
+      cloudOk = false;
+    }
+  }
+  try{
+    localStorage.setItem(key, value); // sempre grava uma cópia local também
+  }catch(e){
+    console.error('Falha ao salvar localmente:', e);
+    showToast('⚠ Não consegui salvar neste aparelho. Faça um backup agora.');
+    return false;
+  }
+  if(TEM_NUVEM && !cloudOk){
+    showToast('⚠ Salvo neste aparelho, mas não sincronizou com a nuvem.');
+  }
+  return true;
+}
+
+function showToast(msg){
+  let t = document.getElementById('toastMsg');
+  if(!t){
+    t = document.createElement('div');
+    t.id = 'toastMsg';
+    t.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#3B2F1F;color:#F5A623;border:1px solid #8A6A2A;border-radius:8px;padding:10px 16px;font-family:IBM Plex Mono,monospace;font-size:12px;z-index:100;max-width:90%;text-align:center;';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.display = 'block';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(()=>{ t.style.display = 'none'; }, 4000);
+}
+
+async function loadState(){
+  const f = await storageGet('lh-funcionarios');
+  state.funcionarios = f ? JSON.parse(f) : [];
+  let precisaNormalizar = false;
+  state.funcionarios.forEach(func=>{
+    const maiuscula = (func.nome||'').toUpperCase();
+    if(func.nome !== maiuscula){ func.nome = maiuscula; precisaNormalizar = true; }
+  });
+  if(precisaNormalizar) await saveFuncionarios();
+  const a = await storageGet('lh-aberta');
+  state.aberta = a ? JSON.parse(a) : false;
+  const e = await storageGet('lh-escala:'+todayKey());
+  state.escala[todayKey()] = e ? JSON.parse(e) : {equipe:[], extras:[], volumosoAtivo:false, volumoso:[], layout:[]};
+  const r = await storageGet('lh-rotacao');
+  state.rotacao = r ? JSON.parse(r) : {};
+  const tm = await storageGet('lh-times');
+  state.times = tm ? JSON.parse(tm) : [];
+  await carregarTodoHistorico();
+  render();
+}
+async function saveTimes(){
+  return await storageSet('lh-times', JSON.stringify(state.times));
+}
+
+// Carrega todas as escalas já salvas (necessário pros alertas de dias seguidos
+// e pra contagem de noites trabalhadas). Usa storage.list quando disponível.
+async function carregarTodoHistorico(){
+  let keys = [];
+  if(TEM_NUVEM){
+    try{
+      const r = await window.storage.list('lh-escala:', SHARED);
+      if(r && r.keys) keys = r.keys;
+    }catch(e){ console.error('Falha ao listar histórico na nuvem:', e); }
+  }
+  if(keys.length===0){
+    try{
+      keys = Object.keys(localStorage).filter(k=>k.startsWith('lh-escala:'));
+    }catch(e){ /* ignore */ }
+  }
+  for(const k of keys){
+    const dateKey = k.replace('lh-escala:','');
+    if(state.escala[dateKey]) continue;
+    try{
+      const v = await storageGet(k);
+      if(v) state.escala[dateKey] = JSON.parse(v);
+    }catch(e){ /* ignore entrada corrompida */ }
+  }
+}
+
+async function ensureEscalaLoaded(key){
+  if(state.escala[key]) return;
+  const v = await storageGet('lh-escala:'+key);
+  state.escala[key] = v ? JSON.parse(v) : {equipe:[], extras:[], volumosoAtivo:false, volumoso:[], layout:[]};
+}
+
+function idsDoDia(esc){
+  if(!esc) return new Set();
+  return new Set([...(esc.equipe||[]), ...(esc.extras||[]), ...(esc.volumoso||[]), ...(esc.layout||[])].filter(Boolean));
+}
+
+// Calcula, pra cada funcionário: total de noites trabalhadas (histórico) e
+// dias seguidos trabalhando até hoje (pro alerta de 14+ dias).
+function computeEstatisticas(){
+  const contagem = {};
+  state.funcionarios.forEach(f=>{ contagem[f.id] = 0; });
+  Object.keys(state.escala).forEach(key=>{
+    idsDoDia(state.escala[key]).forEach(id=>{
+      contagem[id] = (contagem[id]||0) + 1;
+    });
+  });
+  state.contagem = contagem;
+
+  const streak = {};
+  state.funcionarios.forEach(f=>{
+    let count = 0;
+    let d = new Date(todayKey()+'T12:00:00');
+    for(let i=0; i<60; i++){
+      const key = d.toISOString().slice(0,10);
+      const esc = state.escala[key];
+      if(!esc) break;
+      if(idsDoDia(esc).has(f.id)){
+        count++;
+        d.setDate(d.getDate()-1);
+      } else break;
+    }
+    streak[f.id] = count;
+  });
+  state.streak = streak;
+}
+
+
+async function saveFuncionarios(){
+  return await storageSet('lh-funcionarios', JSON.stringify(state.funcionarios));
+}
+async function saveAberta(){
+  return await storageSet('lh-aberta', JSON.stringify(state.aberta));
+}
+async function saveEscalaAtual(){
+  return await storageSet('lh-escala:'+viewDateKey(), JSON.stringify(state.escala[viewDateKey()]));
+}
+
+
+function isEditor(){ return !!state.editor; }
+
+function funcById(id){ return state.funcionarios.find(f=>f.id===id); }
+
+function isFolgaHoje(func){
+  return (func.folgas||[]).includes(shiftEndWeekday());
+}
+
+// ---------- RENDER ----------
+function render(){
+  const key = viewDateKey();
+  if(state.escala[key] && state.escala[key].volumoso === undefined){
+    state.escala[key].volumoso = [];
+    state.escala[key].volumosoAtivo = false;
+  }
+  if(state.escala[key] && state.escala[key].layout === undefined){
+    state.escala[key].layout = [];
+  }
+  computeEstatisticas();
+  renderHeader();
+  renderViewDateLabel();
+  renderAlertas();
+  renderFolgaHojeNote();
+  renderDocas();
+  renderVolumoso();
+  renderLayout();
+  renderExtras();
+  renderEquipe();
+  renderTimes();
+  renderFolgasTable();
+  document.getElementById('respSelect').value = state.editor;
+  updateLockNote();
+}
+
+function renderViewDateLabel(){
+  const key = viewDateKey();
+  const d = new Date(key+'T12:00:00');
+  const label = d.toLocaleDateString('pt-BR', {weekday:'long', day:'2-digit', month:'2-digit'});
+  const labelCap = label.charAt(0).toUpperCase()+label.slice(1);
+  const isToday = key === todayKey();
+  document.getElementById('viewDateLabel').textContent = isToday ? `Hoje · ${labelCap}` : labelCap;
+}
+
+function renderAlertas(){
+  const wrap = document.getElementById('alertasWrap');
+  const key = viewDateKey();
+  const esc = state.escala[key] || {equipe:[], extras:[], volumoso:[], volumosoAtivo:false};
+  const idsHoje = idsDoDia(esc);
+  const alerts = [];
+
+  // pessoa escalada em mais de um lugar no mesmo dia (equipe + volumoso + extra)
+  const todosIds = [...(esc.equipe||[]), ...(esc.extras||[]), ...(esc.volumoso||[]), ...(esc.layout||[])].filter(Boolean);
+  const contagemIds = {};
+  todosIds.forEach(id=>{ contagemIds[id] = (contagemIds[id]||0) + 1; });
+  Object.keys(contagemIds).forEach(id=>{
+    if(contagemIds[id] > 1){
+      const f = funcById(id);
+      if(f) alerts.push({tipo:'critico', msg:`🔴 ${f.nome} está escalado(a) em mais de um lugar hoje (equipe/volumoso/extra) — corrija removendo a duplicata.`});
+    }
+  });
+
+  // vaga fixa sem cobertura: fixo que não está de folga e não foi escalado
+  state.funcionarios.filter(f=>f.tipo==='fixo').forEach(f=>{
+    if(!isFolgaHoje(f) && !idsHoje.has(f.id)){
+      alerts.push({tipo:'info', msg:`⚠️ ${f.nome} (fixo) está sem escala e não é folga dele.`});
+    }
+  });
+
+  // 14+ dias seguidos trabalhando (baseado em hoje de verdade, não na data visualizada)
+  state.funcionarios.forEach(f=>{
+    const streak = (state.streak && state.streak[f.id]) || 0;
+    if(streak > 14){
+      alerts.push({tipo:'critico', msg:`🔴 ${f.nome} está há ${streak} dias seguidos na LH sem folga.`});
+    }
+  });
+
+  wrap.innerHTML = alerts.map(a=>`<div class="alert-card ${a.tipo==='info'?'info':''}">${a.msg}</div>`).join('');
+}
+
+function renderFolgaHojeNote(){
+  const el = document.getElementById('folgaHojeNote');
+  const nomes = state.funcionarios.filter(f=>isFolgaHoje(f)).map(f=>f.nome);
+  el.textContent = nomes.length>0 ? `🛌 Folga nessa data: ${nomes.join(', ')}` : '🛌 Ninguém de folga nessa data.';
+}
+
+function renderHeader(){
+  const d = new Date();
+  document.getElementById('dateBox').textContent = d.toLocaleDateString('pt-BR', {weekday:'long', day:'2-digit', month:'2-digit'});
+  document.getElementById('turnoDot').classList.toggle('on', state.aberta);
+  document.getElementById('turnoLabel').textContent = state.aberta ? 'Aberta' : 'Fechada';
+  const banner = document.getElementById('storageBanner');
+  if(banner){
+    banner.textContent = TEM_NUVEM
+      ? 'Dados compartilhados: qualquer pessoa com este app vê e — se estiver em modo edição — altera a escala.'
+      : '⚠ Os dados ficam salvos só neste aparelho. Pra levar pra outro celular, use "Enviar backup" na aba Responsáveis.';
+  }
+}
+
+function renderDocas(){
+  const wrap = document.getElementById('docasWrap');
+  const escalaHoje = state.escala[viewDateKey()] || {equipe:[], extras:[]};
+  const ids = escalaHoje.equipe || [];
+  const div = document.createElement('div');
+  div.className = 'doca' + (state.aberta ? ' aberta' : '');
+  let slotsHtml = '<div class="equipe-slots">';
+  for(let i=0; i<NUM_SLOTS_EQUIPE; i++){
+    const fid = ids[i];
+    const func = fid ? funcById(fid) : null;
+    let conflictHtml = '';
+    if(func && isFolgaHoje(func)){
+      conflictHtml = '<span class="conflict">⚠ folga hoje</span>';
+    }
+    slotsHtml += `<div class="slot" data-slot="${i}">
+      <span class="nome ${func?'':'empty'}">${func ? func.nome : 'vazio — toque'}</span>
+      <span>${func ? `<span class="tag ${func.tipo}">${func.tipo==='fixo'?'FIXO':'VAR'}</span>` : ''}${conflictHtml}</span>
+    </div>`;
+  }
+  slotsHtml += '</div>';
+  div.innerHTML = `
+    <div class="lightstrip"></div>
+    <div class="doca-head">
+      <span class="num">EQUIPE DA NOITE</span>
+      <span class="cap">${ids.filter(Boolean).length}/${NUM_SLOTS_EQUIPE}</span>
+    </div>
+    ${slotsHtml}
+  `;
+  wrap.innerHTML = '';
+  wrap.appendChild(div);
+  wrap.querySelectorAll('.slot').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      if(!isEditor()){ showToast('Selecione seu nome em "Responsáveis" para editar a escala.'); return; }
+      openAssignModal(parseInt(el.dataset.slot));
+    });
+  });
+}
+
+function renderVolumoso(){
+  const key = viewDateKey();
+  const escalaHoje = state.escala[key] || {volumosoAtivo:false, volumoso:[], layout:[]};
+  const ativo = !!escalaHoje.volumosoAtivo;
+  document.getElementById('volumosoDot').classList.toggle('on', ativo);
+  document.getElementById('volumosoLabel').textContent = ativo ? 'Ativo hoje' : 'Não tem hoje';
+
+  const wrap = document.getElementById('volumosoWrap');
+  if(!ativo){
+    wrap.innerHTML = '<div class="empty-state" style="padding:6px 0;">Sem time de volumoso hoje.</div>';
+    return;
+  }
+  const ids = escalaHoje.volumoso || [];
+  let html = '<div class="equipe-slots">';
+  for(let i=0; i<NUM_SLOTS_VOLUMOSO; i++){
+    const fid = ids[i];
+    const func = fid ? funcById(fid) : null;
+    const conflict = (func && isFolgaHoje(func)) ? '<span class="conflict">⚠ folga hoje</span>' : '';
+    html += `<div class="slot" data-vslot="${i}">
+      <span class="nome ${func?'':'empty'}">${func ? func.nome : 'vazio — toque'}</span>
+      <span>${func ? `<span class="tag ${func.tipo}">${func.tipo==='fixo'?'FIXO':'VAR'}</span>` : ''}${conflict}</span>
+    </div>`;
+  }
+  html += '</div>';
+  wrap.innerHTML = html;
+  wrap.querySelectorAll('.slot').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      if(!isEditor()){ showToast('Selecione seu nome em "Responsáveis" para editar.'); return; }
+      openAssignModal(parseInt(el.dataset.vslot), 'volumoso');
+    });
+  });
+}
+
+document.getElementById('volumosoToggle').addEventListener('click', async ()=>{
+  if(!isEditor()){ showToast('Selecione seu nome em "Responsáveis" para editar.'); return; }
+  const key = viewDateKey();
+  if(!state.escala[key]) state.escala[key] = {equipe:[], extras:[], volumosoAtivo:false, volumoso:[], layout:[]};
+  state.escala[key].volumosoAtivo = !state.escala[key].volumosoAtivo;
+  if(!state.escala[key].volumoso) state.escala[key].volumoso = [];
+  await saveEscalaAtual();
+  render();
+});
+
+function renderLayout(){
+  const key = viewDateKey();
+  const escalaHoje = state.escala[key] || {layout:[]};
+  const ids = escalaHoje.layout || [];
+  const wrap = document.getElementById('layoutWrap');
+  let html = '<div class="equipe-slots">';
+  for(let i=0; i<NUM_SLOTS_LAYOUT; i++){
+    const fid = ids[i];
+    const func = fid ? funcById(fid) : null;
+    const conflict = (func && isFolgaHoje(func)) ? '<span class="conflict">⚠ folga hoje</span>' : '';
+    html += `<div class="slot" data-lslot="${i}">
+      <span class="nome ${func?'':'empty'}">${func ? func.nome : 'vazio — toque'}</span>
+      <span>${func ? `<span class="tag ${func.tipo}">${func.tipo==='fixo'?'FIXO':'VAR'}</span>` : ''}${conflict}</span>
+    </div>`;
+  }
+  html += '</div>';
+  wrap.innerHTML = html;
+  wrap.querySelectorAll('.slot').forEach(el=>{
+    el.addEventListener('click', ()=>{
+      if(!isEditor()){ showToast('Selecione seu nome em "Responsáveis" para editar.'); return; }
+      openAssignModal(parseInt(el.dataset.lslot), 'layout');
+    });
+  });
+}
+
+function renderExtras(){
+  const escalaHoje = state.escala[viewDateKey()] || {equipe:[], extras:[]};
+  const el = document.getElementById('extrasList');
+  if(!escalaHoje.extras || escalaHoje.extras.length===0){
+    el.innerHTML = '<div class="empty-state" style="padding:6px 0;">Nenhum extra escalado.</div>';
+    return;
+  }
+  el.innerHTML = escalaHoje.extras.map((id,idx)=>{
+    const f = funcById(id);
+    if(!f) return '';
+    const conflict = isFolgaHoje(f) ? '<span class="conflict">⚠ folga hoje</span>' : '';
+    return `<div class="row"><span>${f.nome} ${conflict}</span>${isEditor()?`<button class="btn small danger" onclick="removeExtra(${idx})">remover</button>`:''}</div>`;
+  }).join('');
+}
+
+function renderEquipe(){
+  const el = document.getElementById('equipeList');
+  if(state.funcionarios.length===0){
+    el.innerHTML = '<div class="empty-state">Nenhum funcionário cadastrado ainda.</div>';
+    return;
+  }
+  el.innerHTML = state.funcionarios.map(f=>{
+    const cnt = (state.contagem && state.contagem[f.id]) || 0;
+    return `
+    <div class="row" ${isEditor()?`onclick="openFuncModal('${f.id}')" style="cursor:pointer;"`:''}>
+      <span>${f.nome}<br><span class="meta">${f.tipo==='fixo' ? 'Fixo' : 'Variável'} · ${f.escala||'6x1'} · folga ${(f.folgas||[]).map(d=>DIAS[d]).join(', ')} · ${cnt} noite(s) trabalhada(s)</span></span>
+      <span class="tag ${f.tipo}">${f.tipo==='fixo'?'FIXO':'VAR'}</span>
+    </div>
+  `;
+  }).join('');
+}
+
+// ---------- TIMES PRÉ-MONTADOS ----------
+function renderTimes(){
+  const el = document.getElementById('timesList');
+  if(!state.times || state.times.length===0){
+    el.innerHTML = '<div class="empty-state">Nenhum time criado ainda.</div>';
+    return;
+  }
+  el.innerHTML = state.times.map(t=>{
+    const nomes = (t.membros||[]).map(id=>{ const f=funcById(id); return f?f.nome:null; }).filter(Boolean);
+    return `<div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <h3 style="margin:0;">${t.nome}</h3>
+        ${isEditor()?`<button class="btn secondary small" onclick="openTimeModal('${t.id}')">editar</button>`:''}
+      </div>
+      <div style="font-size:12px; color:var(--muted); margin-bottom:10px;">${nomes.length?nomes.join(', '):'sem membros'}</div>
+      ${isEditor()?`<button class="btn" style="width:100%;" onclick="escalarTimePredefinido('${t.id}')">📋 Escalar esse time hoje</button>`:''}
+    </div>`;
+  }).join('');
+}
+
+function openTimeModal(id){
+  editingTimeId = id;
+  const t = id ? state.times.find(x=>x.id===id) : null;
+  document.getElementById('timeModalTitle').textContent = t ? 'Editar time' : 'Novo time';
+  document.getElementById('tNome').value = t ? t.nome : `Equipe ${(state.times?.length||0)+1}`;
+  const list = document.getElementById('tMembrosList');
+  if(state.funcionarios.length===0){
+    list.innerHTML = '<div class="empty-state">Cadastre funcionários na aba Equipe primeiro.</div>';
+  } else {
+    list.innerHTML = state.funcionarios.map(f=>{
+      const checked = t && (t.membros||[]).includes(f.id) ? 'checked' : '';
+      return `<label style="display:flex; align-items:center; gap:8px; margin:0 0 10px; text-transform:none; font-size:13px; cursor:pointer;">
+        <input type="checkbox" value="${f.id}" class="tMembroChk" ${checked}>
+        <span style="flex:1;">${f.nome}</span>
+        <span class="tag ${f.tipo}">${f.tipo==='fixo'?'FIXO':'VAR'}</span>
+      </label>`;
+    }).join('');
+  }
+  document.getElementById('deleteTimeBtn').style.display = t ? 'inline-block' : 'none';
+  document.getElementById('timeOverlay').classList.add('show');
+}
+document.getElementById('addTimeBtn').addEventListener('click', ()=>{
+  if(!isEditor()){ showToast('Selecione seu nome em "Responsáveis" para criar times.'); return; }
+  openTimeModal(null);
+});
+document.getElementById('closeTimeModal').addEventListener('click', ()=>{
+  document.getElementById('timeOverlay').classList.remove('show');
+});
+document.getElementById('saveTimeBtn').addEventListener('click', async ()=>{
+  const nome = document.getElementById('tNome').value.trim();
+  if(!nome){ showToast('Dê um nome pro time.'); return; }
+  const membros = Array.from(document.querySelectorAll('.tMembroChk:checked')).map(c=>c.value);
+  if(membros.length===0){ showToast('Selecione pelo menos 1 pessoa.'); return; }
+  if(editingTimeId){
+    const t = state.times.find(x=>x.id===editingTimeId);
+    t.nome = nome; t.membros = membros;
+  } else {
+    state.times.push({id:'time'+Date.now(), nome, membros});
+  }
+  await saveTimes();
+  document.getElementById('timeOverlay').classList.remove('show');
+  render();
+});
+document.getElementById('deleteTimeBtn').addEventListener('click', async ()=>{
+  const ok = await confirmDialog('Remover esse time?');
+  if(!ok) return;
+  state.times = state.times.filter(x=>x.id!==editingTimeId);
+  await saveTimes();
+  document.getElementById('timeOverlay').classList.remove('show');
+  render();
+});
+
+// Escala o time inteiro de uma vez na equipe da noite, substituindo quem
+// estiver lá. Pula quem já estiver no volumoso/layout/extra (evita duplicar)
+// e avisa se o time tiver mais gente que vagas disponíveis.
+async function escalarTimePredefinido(timeId){
+  if(!isEditor()){ showToast('Selecione seu nome em "Responsáveis" para editar.'); return; }
+  const time = state.times.find(t=>t.id===timeId);
+  if(!time) return;
+  const ok = await confirmDialog(`Escalar "${time.nome}"? Isso substitui a equipe de hoje pelos membros desse time.`);
+  if(!ok) return;
+
+  const key = viewDateKey();
+  if(!state.escala[key]) state.escala[key] = {equipe:[], extras:[], volumosoAtivo:false, volumoso:[], layout:[]};
+  const esc = state.escala[key];
+  const ocupadosFora = new Set([...(esc.volumoso||[]), ...(esc.layout||[]), ...(esc.extras||[])].filter(Boolean));
+
+  const novaEquipe = new Array(NUM_SLOTS_EQUIPE).fill(null);
+  const avisos = [];
+  let idx = 0;
+  (time.membros||[]).forEach(id=>{
+    const f = funcById(id);
+    if(!f) return;
+    if(ocupadosFora.has(id)){
+      avisos.push(`${f.nome} já está em outra escala hoje — pulado`);
+      return;
+    }
+    if(idx >= NUM_SLOTS_EQUIPE){
+      avisos.push(`${f.nome} não coube (vagas esgotadas)`);
+      return;
+    }
+    novaEquipe[idx] = id;
+    idx++;
+    if(f.tipo==='variavel') state.rotacao[id] = key;
+  });
+
+  esc.equipe = novaEquipe;
+  await saveEscalaAtual();
+  await saveRotacao();
+  render();
+  showToast(avisos.length ? avisos.join(' · ') : `${time.nome} escalado(a)!`);
+}
+
+function renderFolgasTable(){
+  const t = document.getElementById('folgasTable');
+  if(state.funcionarios.length===0){
+    t.innerHTML = '<tr><td class="empty-state">Cadastre funcionários na aba Equipe.</td></tr>';
+    return;
+  }
+  const hoje = todayWeekday();
+  let head = '<tr><th class="nome-col">Funcionário</th>' + DIAS_ABR.map((d,i)=>`<th class="${i===hoje?'today-col':''}">${d}</th>`).join('') + '</tr>';
+  let rows = state.funcionarios.map(f=>{
+    let cells = DIAS_ABR.map((d,i)=>{
+      const isOff = (f.folgas||[]).includes(i);
+      return `<td class="${isOff?'off':'work'} ${i===hoje?'today-col':''}"></td>`;
+    }).join('');
+    return `<tr><td class="nome-col">${f.nome}</td>${cells}</tr>`;
+  }).join('');
+  t.innerHTML = head + rows;
+}
+
+function updateLockNote(){
+  const note = document.getElementById('lockNote');
+  if(isEditor()){
+    note.textContent = `Modo edição ativo como ${state.editor}. Você pode alterar escala e equipe.`;
+  } else {
+    note.textContent = 'Modo visualização: você pode ver a escala, mas não editar.';
+  }
+}
+
+// ---------- ESCALA MODAL ----------
+function openAssignModal(slotIndex, zona){
+  modalTarget = {slotIndex, zona: zona || 'equipe'};
+  const titulos = {equipe:'Vaga', volumoso:'Volumoso — vaga', layout:'Layout e Bancadas — vaga'};
+  document.getElementById('modalTitle').textContent = `${titulos[modalTarget.zona]} ${slotIndex+1}`;
+  document.getElementById('modalSearch').value = '';
+  renderModalList('');
+  document.getElementById('overlay').classList.add('show');
+}
+
+// Verifica se a pessoa já está escalada em outro lugar nesse dia (equipe,
+// volumoso, layout ou extras), pra não deixar a mesma pessoa em duas vagas.
+function pessoaJaEscaladaHoje(id, ignorar){
+  const key = viewDateKey();
+  const esc = state.escala[key];
+  if(!esc || !id) return false;
+  function bate(lista, zona){
+    return (lista||[]).some((v,i)=> v===id && !(ignorar && ignorar.zona===zona && ignorar.slotIndex===i));
+  }
+  return bate(esc.equipe, 'equipe') || bate(esc.volumoso, 'volumoso') || bate(esc.layout, 'layout') || bate(esc.extras, 'extra');
+}
+
+function renderModalList(query){
+  const el = document.getElementById('modalList');
+  const q = query.toLowerCase();
+  let items = state.funcionarios.filter(f=>f.nome.toLowerCase().includes(q));
+
+  function linhaPessoa(f){
+    const jaEscalado = pessoaJaEscaladaHoje(f.id, modalTarget);
+    const dupTag = jaEscalado ? ' <span class="conflict">já escalado(a) hoje</span>' : '';
+    return `<div class="search-item" onclick="assignSlot('${f.id}')">
+      <span>${f.nome}${dupTag}</span>
+      <span class="tag ${f.tipo}">${f.tipo==='fixo'?'FIXO':'VAR'}</span>
+    </div>`;
+  }
+
+  const disponiveis = items.filter(f=>!isFolgaHoje(f));
+  const indisponiveis = items.filter(f=>isFolgaHoje(f));
+
+  let html = `<div class="search-item" onclick="assignSlot(null)"><span style="color:var(--muted);">— deixar vazio —</span></div>`;
+
+  html += `<div style="font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; margin:10px 0 4px;">✅ Disponíveis hoje (${disponiveis.length})</div>`;
+  html += disponiveis.length ? disponiveis.map(linhaPessoa).join('') : '<div class="empty-state" style="padding:6px 0;">Ninguém disponível.</div>';
+
+  if(indisponiveis.length){
+    html += `<div style="font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; margin:14px 0 4px;">🛌 De folga hoje (${indisponiveis.length})</div>`;
+    html += indisponiveis.map(f=>{
+      const row = linhaPessoa(f);
+      return row.replace('class="search-item"', 'class="search-item" style="opacity:.55;"');
+    }).join('');
+  }
+
+  el.innerHTML = html;
+}
+async function assignSlot(id){
+  const {slotIndex, zona} = modalTarget;
+  const key = viewDateKey();
+  if(!state.escala[key]) state.escala[key] = {equipe:[], extras:[], volumosoAtivo:false, volumoso:[], layout:[]};
+  if(id && pessoaJaEscaladaHoje(id, modalTarget)){
+    showToast(`${funcById(id).nome} já está escalado(a) hoje em outra vaga.`);
+    return;
+  }
+  if(zona==='volumoso'){
+    if(!state.escala[key].volumoso) state.escala[key].volumoso = [];
+    state.escala[key].volumoso[slotIndex] = id;
+  } else if(zona==='layout'){
+    if(!state.escala[key].layout) state.escala[key].layout = [];
+    state.escala[key].layout[slotIndex] = id;
+  } else {
+    state.escala[key].equipe[slotIndex] = id;
+  }
+  if(id){
+    const f = funcById(id);
+    if(f && f.tipo==='variavel'){ state.rotacao[id] = key; await saveRotacao(); }
+  }
+  await saveEscalaAtual();
+  document.getElementById('overlay').classList.remove('show');
+  render();
+}
+document.getElementById('modalSearch').addEventListener('input', e=>renderModalList(e.target.value));
+document.getElementById('closeModal').addEventListener('click', ()=>document.getElementById('overlay').classList.remove('show'));
+
+document.getElementById('addExtraBtn').addEventListener('click', ()=>{
+  if(!isEditor()){ showToast('Selecione seu nome em "Responsáveis" para editar.'); return; }
+  document.getElementById('modalTitle').textContent = 'Adicionar extra';
+  document.getElementById('modalSearch').value = '';
+  modalTarget = {zona:'extra', slotIndex:-1};
+  const el = document.getElementById('modalList');
+  function linhaExtra(f){
+    const jaEscalado = pessoaJaEscaladaHoje(f.id, modalTarget);
+    const dupTag = jaEscalado ? ' <span class="conflict">já escalado(a) hoje</span>' : '';
+    return `<div class="search-item" onclick="addExtra('${f.id}')"><span>${f.nome}${dupTag}</span><span class="tag ${f.tipo}">${f.tipo==='fixo'?'FIXO':'VAR'}</span></div>`;
+  }
+  const disponiveis = state.funcionarios.filter(f=>!isFolgaHoje(f));
+  const indisponiveis = state.funcionarios.filter(f=>isFolgaHoje(f));
+  let html = `<div style="font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; margin:0 0 4px;">✅ Disponíveis hoje (${disponiveis.length})</div>`;
+  html += disponiveis.length ? disponiveis.map(linhaExtra).join('') : '<div class="empty-state" style="padding:6px 0;">Ninguém disponível.</div>';
+  if(indisponiveis.length){
+    html += `<div style="font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; margin:14px 0 4px;">🛌 De folga hoje (${indisponiveis.length})</div>`;
+    html += indisponiveis.map(f=>linhaExtra(f).replace('class="search-item"', 'class="search-item" style="opacity:.55;"')).join('');
+  }
+  el.innerHTML = html;
+  document.getElementById('overlay').classList.add('show');
+});
+async function addExtra(id){
+  const key = viewDateKey();
+  if(!state.escala[key]) state.escala[key] = {equipe:[], extras:[], volumosoAtivo:false, volumoso:[], layout:[]};
+  if(!state.escala[key].extras) state.escala[key].extras = [];
+  if(pessoaJaEscaladaHoje(id, {zona:'extra', slotIndex:-1})){
+    showToast(`${funcById(id).nome} já está escalado(a) hoje em outra vaga.`);
+    document.getElementById('overlay').classList.remove('show');
+    return;
+  }
+  state.escala[key].extras.push(id);
+  await saveEscalaAtual();
+  document.getElementById('overlay').classList.remove('show');
+  render();
+}
+async function removeExtra(idx){
+  const key = viewDateKey();
+  state.escala[key].extras.splice(idx,1);
+  await saveEscalaAtual();
+  render();
+}
+
+
+// ---------- FUNCIONARIO MODAL ----------
+document.getElementById('addFuncBtn').addEventListener('click', ()=>{
+  if(!isEditor()){ showToast('Selecione seu nome em "Responsáveis" para editar.'); return; }
+  openFuncModal(null);
+});
+function openFuncModal(id){
+  editingFuncId = id;
+  const f = id ? funcById(id) : null;
+  document.getElementById('funcModalTitle').textContent = f ? 'Editar funcionário' : 'Novo funcionário';
+  document.getElementById('fNome').value = f ? f.nome : '';
+  document.getElementById('fTipo').value = f ? f.tipo : 'fixo';
+  document.getElementById('fEscala').value = f ? (f.escala||'6x1') : '6x1';
+  document.querySelectorAll('.folgaChk').forEach(chk=>{
+    chk.checked = f ? (f.folgas||[]).includes(parseInt(chk.value)) : false;
+  });
+  document.getElementById('deleteFuncBtn').style.display = f ? 'inline-block' : 'none';
+  updateFolgaCountNote();
+  document.getElementById('funcOverlay').classList.add('show');
+}
+function maxFolgasPermitidas(){
+  return document.getElementById('fEscala').value === '5x2' ? 2 : 1;
+}
+function updateFolgaCountNote(){
+  const max = maxFolgasPermitidas();
+  const marcados = document.querySelectorAll('.folgaChk:checked').length;
+  document.getElementById('folgaCountNote').textContent = `${marcados}/${max} dia(s) selecionado(s)`;
+}
+document.getElementById('fEscala').addEventListener('change', ()=>{
+  document.querySelectorAll('.folgaChk').forEach(chk=>chk.checked=false);
+  updateFolgaCountNote();
+});
+document.querySelectorAll('.folgaChk').forEach(chk=>{
+  chk.addEventListener('change', ()=>{
+    const max = maxFolgasPermitidas();
+    const marcados = document.querySelectorAll('.folgaChk:checked');
+    if(marcados.length > max){
+      chk.checked = false;
+      showToast(`Essa escala permite no máximo ${max} dia(s) de folga fixa.`);
+    }
+    updateFolgaCountNote();
+  });
+});
+document.getElementById('closeFuncModal').addEventListener('click', ()=>document.getElementById('funcOverlay').classList.remove('show'));
+document.getElementById('saveFuncBtn').addEventListener('click', async ()=>{
+  const nome = document.getElementById('fNome').value.trim().toUpperCase();
+  if(!nome){ showToast('Digite o nome.'); return; }
+  const tipo = document.getElementById('fTipo').value;
+  const escala = document.getElementById('fEscala').value;
+  const folgas = Array.from(document.querySelectorAll('.folgaChk:checked')).map(c=>parseInt(c.value));
+  if(folgas.length===0){ showToast('Selecione ao menos 1 dia de folga.'); return; }
+  const novoFunc = {id: editingFuncId || ('f'+Date.now()), nome, tipo, escala, folgas};
+  const backup = JSON.stringify(state.funcionarios);
+  if(editingFuncId){
+    const f = funcById(editingFuncId);
+    f.nome = nome; f.tipo = tipo; f.escala = escala; f.folgas = folgas;
+  } else {
+    state.funcionarios.push(novoFunc);
+  }
+  const ok = await saveFuncionarios();
+  if(!ok){
+    state.funcionarios = JSON.parse(backup); // desfaz se não salvou
+    return;
+  }
+  document.getElementById('funcOverlay').classList.remove('show');
+  render();
+});
+document.getElementById('deleteFuncBtn').addEventListener('click', async ()=>{
+  const ok = await confirmDialog('Remover este funcionário?');
+  if(!ok) return;
+  state.funcionarios = state.funcionarios.filter(f=>f.id!==editingFuncId);
+  await saveFuncionarios();
+  document.getElementById('funcOverlay').classList.remove('show');
+  render();
+});
+
+async function saveRotacao(){
+  return await storageSet('lh-rotacao', JSON.stringify(state.rotacao));
+}
+
+// ---------- PREENCHER AUTOMATICO ----------
+// Embaralha um array (Fisher-Yates). Usado pra que o revezamento dos
+// variáveis não siga sempre a mesma ordem quando várias pessoas estão
+// "empatadas" (mesmo tempo sem trabalhar, ou nunca escaladas ainda).
+function embaralhar(arr){
+  const a = arr.slice();
+  for(let i=a.length-1; i>0; i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+async function preencherAutomatico(){
+  const key = viewDateKey();
+  const equipe = new Array(NUM_SLOTS_EQUIPE).fill(null);
+  const extras = (state.escala[key]?.extras)||[];
+
+  // 1) fixos: sempre escalados, se não estiverem de folga
+  let cursor = 0;
+  state.funcionarios.filter(f=>f.tipo==='fixo' && !isFolgaHoje(f)).forEach(f=>{
+    if(cursor < NUM_SLOTS_EQUIPE){ equipe[cursor] = f.id; cursor++; }
+  });
+
+  // 2) variáveis: revezam, priorizando quem está há mais tempo sem escalar
+  const disponiveis = embaralhar(state.funcionarios.filter(f=>f.tipo==='variavel' && !isFolgaHoje(f)))
+    .sort((a,b)=> (state.rotacao[a.id]||'') > (state.rotacao[b.id]||'') ? 1 : -1);
+
+  const usados = [];
+  for(let i=0; i<NUM_SLOTS_EQUIPE; i++){
+    if(equipe[i] !== null) continue;
+    const proximo = disponiveis.find(f=>!usados.includes(f.id));
+    if(!proximo) break;
+    equipe[i] = proximo.id;
+    usados.push(proximo.id);
+  }
+
+  usados.forEach(id=>{ state.rotacao[id] = key; });
+
+  // 3) Layout e Bancadas: 1 vaga obrigatória todo dia — usa quem sobrou da
+  //    equipe (fixo primeiro, depois variável revezando).
+  const layout = new Array(NUM_SLOTS_LAYOUT).fill(null);
+  const sobraramFixosLayout = state.funcionarios
+    .filter(f=>f.tipo==='fixo' && !isFolgaHoje(f) && !equipe.includes(f.id));
+  const sobraramVariaveisLayout = embaralhar(state.funcionarios.filter(f=>f.tipo==='variavel' && !isFolgaHoje(f) && !usados.includes(f.id)))
+    .sort((a,b)=> (state.rotacao[a.id]||'') > (state.rotacao[b.id]||'') ? 1 : -1);
+  const poolLayout = [...sobraramFixosLayout, ...sobraramVariaveisLayout];
+  if(poolLayout.length > 0){
+    layout[0] = poolLayout[0].id;
+    if(poolLayout[0].tipo==='variavel') state.rotacao[poolLayout[0].id] = key;
+  }
+
+  const volumosoAtivo = state.escala[key]?.volumosoAtivo || false;
+  let volumoso = state.escala[key]?.volumoso || [];
+
+  // 4) volumoso (se ativo hoje): preenche com quem sobrou depois da equipe E
+  //    do layout, priorizando fixos que não couberam e revezando variáveis.
+  if(volumosoAtivo){
+    volumoso = new Array(NUM_SLOTS_VOLUMOSO).fill(null);
+
+    const sobraramFixos = state.funcionarios
+      .filter(f=>f.tipo==='fixo' && !isFolgaHoje(f) && !equipe.includes(f.id) && !layout.includes(f.id));
+
+    const sobraramVariaveis = embaralhar(state.funcionarios.filter(f=>f.tipo==='variavel' && !isFolgaHoje(f) && !usados.includes(f.id) && !layout.includes(f.id)))
+      .sort((a,b)=> (state.rotacao[a.id]||'') > (state.rotacao[b.id]||'') ? 1 : -1);
+
+    const poolVolumoso = [...sobraramFixos, ...sobraramVariaveis];
+    const usadosVolumoso = [];
+    for(let i=0; i<NUM_SLOTS_VOLUMOSO; i++){
+      const proximo = poolVolumoso.find(f=>!usadosVolumoso.includes(f.id));
+      if(!proximo) break;
+      volumoso[i] = proximo.id;
+      usadosVolumoso.push(proximo.id);
+      if(proximo.tipo==='variavel') state.rotacao[proximo.id] = key;
+    }
+  }
+
+  state.escala[key] = {equipe, extras, volumosoAtivo, volumoso, layout};
+  await saveEscalaAtual();
+  await saveRotacao();
+  render();
+}
+document.getElementById('autoFillBtn').addEventListener('click', async ()=>{
+  if(!isEditor()){ showToast('Selecione seu nome em "Responsáveis" para editar.'); return; }
+  const ok = await confirmDialog('Isso vai substituir a escala dessa data. Continuar?');
+  if(!ok) return;
+  preencherAutomatico();
+});
+
+// ---------- WHATSAPP ----------
+function montarMensagemWhats(){
+  const key = viewDateKey();
+  const d = new Date(key+'T12:00:00');
+  const dataFmt = d.toLocaleDateString('pt-BR', {weekday:'long', day:'2-digit', month:'2-digit'});
+  const escalaHoje = state.escala[key] || {equipe:[], extras:[]};
+
+  let msg = `☀️ Bom dia, equipe LH!\n`;
+  msg += `📦 Descarregamento · turno 23h\n`;
+  msg += `🗓️ ${dataFmt.charAt(0).toUpperCase()+dataFmt.slice(1)}\n`;
+  msg += `Status: ${state.aberta ? 'ABERTA ✅' : 'FECHADA ⛔'}\n\n`;
+
+  const idsEquipe = [
+    ...(escalaHoje.equipe||[]),
+    ...(escalaHoje.extras||[])
+  ].filter(Boolean);
+
+  msg += `👥 *Equipe de hoje*\n`;
+  if(idsEquipe.length===0){
+    msg += `_sem escala definida_\n\n`;
+  } else {
+    idsEquipe.forEach(id=>{
+      const f = funcById(id);
+      if(!f) return;
+      msg += `• ${f.nome}\n`;
+    });
+    msg += `\n`;
+  }
+
+  if((escalaHoje.layout||[]).some(Boolean)){
+    msg += `🧱 *Layout e Bancadas*\n`;
+    escalaHoje.layout.filter(Boolean).forEach(id=>{
+      const f = funcById(id);
+      if(!f) return;
+      msg += `• ${f.nome}\n`;
+    });
+    msg += `\n`;
+  }
+
+  if(escalaHoje.volumosoAtivo && (escalaHoje.volumoso||[]).some(Boolean)){
+    msg += `📦 *Time Volumoso*\n`;
+    escalaHoje.volumoso.filter(Boolean).forEach(id=>{
+      const f = funcById(id);
+      if(!f) return;
+      msg += `• ${f.nome}\n`;
+    });
+    msg += `\n`;
+  }
+
+  msg += `Bom trabalho a todos! 💪`;
+  return msg;
+}
+
+document.getElementById('shareWhatsBtn').addEventListener('click', ()=>{
+  const texto = montarMensagemWhats();
+  document.getElementById('whatsText').value = texto;
+  document.getElementById('whatsOverlay').classList.add('show');
+});
+document.getElementById('closeWhatsModal').addEventListener('click', ()=>{
+  document.getElementById('whatsOverlay').classList.remove('show');
+});
+document.getElementById('sendWhatsBtn').addEventListener('click', ()=>{
+  const texto = document.getElementById('whatsText').value;
+  const url = 'https://wa.me/?text=' + encodeURIComponent(texto);
+  if(window.AppAndroid) AppAndroid.abrirLink(url);
+  else window.open(url, '_blank');
+  document.getElementById('whatsOverlay').classList.remove('show');
+});
+
+// ---------- IMPORTAR EQUIPE (Google Sheets / Excel / CSV) ----------
+let importParsedResult = [];
+
+document.getElementById('importBtn').addEventListener('click', ()=>{
+  if(!isEditor()){ showToast('Selecione seu nome em "Responsáveis" para editar.'); return; }
+  document.getElementById('importFile').value = '';
+  document.getElementById('importPaste').value = '';
+  document.getElementById('importPreview').innerHTML = '';
+  document.getElementById('importConfirmBtn').style.display = 'none';
+  document.getElementById('importOverlay').classList.add('show');
+});
+document.getElementById('closeImportModal').addEventListener('click', ()=>{
+  document.getElementById('importOverlay').classList.remove('show');
+});
+
+const DIA_MAP = {
+  'dom':0,'domingo':0,
+  'seg':1,'segunda':1,'segunda-feira':1,
+  'ter':2,'terca':2,'terça':2,'terca-feira':2,'terça-feira':2,
+  'qua':3,'quarta':3,'quarta-feira':3,
+  'qui':4,'quinta':4,'quinta-feira':4,
+  'sex':5,'sexta':5,'sexta-feira':5,
+  'sab':6,'sáb':6,'sabado':6,'sábado':6
+};
+function parseDiaToken(tok){
+  const t = tok.trim().toLowerCase().replace(/[.,;]/g,'');
+  if(t === '') return null;
+  if(/^[0-6]$/.test(t)) return parseInt(t);
+  return (t in DIA_MAP) ? DIA_MAP[t] : null;
+}
+function parseFolgasCell(cell){
+  if(cell == null) return [];
+  return String(cell).split(/[,/;]| e /i).map(parseDiaToken).filter(v=>v!==null);
+}
+function normHeader(h){
+  return String(h||'').trim().toLowerCase()
+    .replace('á','a').replace('ã','a').replace('â','a')
+    .replace('é','e').replace('ê','e')
+    .replace('í','i').replace('ó','o').replace('ô','o')
+    .replace('ú','u').replace('ç','c');
+}
+
+function matrixToFuncionarios(rows){
+  if(rows.length === 0) return [];
+  const header = rows[0].map(normHeader);
+  const idx = {
+    nome: header.findIndex(h=>h.includes('nome')),
+    tipo: header.findIndex(h=>h.includes('tipo')),
+    escala: header.findIndex(h=>h.includes('escala')),
+    folga: header.findIndex(h=>h.includes('folga'))
+  };
+  const hasHeader = idx.nome !== -1;
+  const dataRows = hasHeader ? rows.slice(1) : rows;
+  const col = hasHeader ? idx : {nome:0, tipo:1, escala:2, folga:3};
+
+  const out = [];
+  for(const r of dataRows){
+    const nome = (r[col.nome]||'').toString().trim().toUpperCase();
+    if(!nome) continue;
+    const tipoRaw = normHeader(r[col.tipo]);
+    const tipo = tipoRaw.startsWith('var') ? 'variavel' : 'fixo';
+    const escalaRaw = normHeader(r[col.escala]);
+    const escala = escalaRaw.includes('5x2') ? '5x2' : '6x1';
+    let folgas = parseFolgasCell(r[col.folga]);
+    const maxF = escala==='5x2' ? 2 : 1;
+    folgas = folgas.slice(0, maxF);
+    if(folgas.length===0) folgas = [0];
+    out.push({id:'f'+Date.now()+Math.random().toString(16).slice(2), nome, tipo, escala, folgas});
+  }
+  return out;
+}
+
+function textToMatrix(text){
+  return text.split(/\r?\n/).filter(l=>l.trim()!=='').map(line=>{
+    const sep = line.includes('\t') ? '\t' : ',';
+    return line.split(sep).map(c=>c.trim());
+  });
+}
+
+function renderImportPreview(list){
+  const el = document.getElementById('importPreview');
+  if(list.length===0){
+    el.innerHTML = '<div class="empty-state">Nenhuma linha reconhecida. Confira o formato das colunas.</div>';
+    document.getElementById('importConfirmBtn').style.display = 'none';
+    return;
+  }
+  el.innerHTML = `<div style="color:var(--muted); margin-bottom:6px;">${list.length} funcionário(s) encontrados:</div>` +
+    list.map(f=>`<div class="row"><span>${f.nome}</span><span class="meta">${f.tipo==='fixo'?'fixo':'variável'} · ${f.escala} · folga ${f.folgas.map(d=>DIAS_ABR[d]).join(', ')}</span></div>`).join('');
+  document.getElementById('importConfirmBtn').style.display = 'inline-block';
+}
+
+document.getElementById('importPreviewBtn').addEventListener('click', async ()=>{
+  const fileInput = document.getElementById('importFile');
+  if(fileInput.files && fileInput.files[0]){
+    const file = fileInput.files[0];
+    const reader = new FileReader();
+    reader.onload = (e)=>{
+      try{
+        const wb = XLSX.read(e.target.result, {type:'array'});
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const matrix = XLSX.utils.sheet_to_json(sheet, {header:1, raw:false, defval:''});
+        importParsedResult = matrixToFuncionarios(matrix);
+        renderImportPreview(importParsedResult);
+      }catch(err){
+        showToast('Não consegui ler esse arquivo. Tente exportar como .csv ou colar os dados na caixa de texto.');
+        console.error(err);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  } else {
+    const text = document.getElementById('importPaste').value;
+    if(!text.trim()){ showToast('Envie um arquivo ou cole os dados da planilha.'); return; }
+    const matrix = textToMatrix(text);
+    importParsedResult = matrixToFuncionarios(matrix);
+    renderImportPreview(importParsedResult);
+  }
+});
+
+document.getElementById('importConfirmBtn').addEventListener('click', async ()=>{
+  let adicionados = 0, atualizados = 0;
+  importParsedResult.forEach(novo=>{
+    const existente = state.funcionarios.find(f=>f.nome.toLowerCase() === novo.nome.toLowerCase());
+    if(existente){
+      existente.tipo = novo.tipo;
+      existente.escala = novo.escala; existente.folgas = novo.folgas;
+      atualizados++;
+    } else {
+      state.funcionarios.push(novo);
+      adicionados++;
+    }
+  });
+  await saveFuncionarios();
+  document.getElementById('importOverlay').classList.remove('show');
+  render();
+  showToast(`Importação concluída: ${adicionados} novo(s), ${atualizados} atualizado(s).`);
+});
+
+// ---------- EXPORTAR EQUIPE ----------
+function funcionariosParaLinhas(){
+  const header = ['Nome','Tipo','Escala','Folga'];
+  const rows = state.funcionarios.map(f=>[
+    f.nome,
+    f.tipo==='fixo' ? 'fixo' : 'variavel',
+    f.escala || '6x1',
+    (f.folgas||[]).map(d=>DIAS[d]).join(', ')
+  ]);
+  return [header, ...rows];
+}
+document.getElementById('exportBtn').addEventListener('click', ()=>{
+  const el = document.getElementById('exportPreview');
+  if(state.funcionarios.length===0){
+    el.innerHTML = '<div class="empty-state">Nenhum funcionário cadastrado ainda.</div>';
+  } else {
+    el.innerHTML = state.funcionarios.map(f=>`<div class="row"><span>${f.nome}</span><span class="meta">${f.tipo==='fixo'?'fixo':'variável'} · ${f.escala||'6x1'}</span></div>`).join('');
+  }
+  document.getElementById('exportOverlay').classList.add('show');
+});
+document.getElementById('closeExportModal').addEventListener('click', ()=>{
+  document.getElementById('exportOverlay').classList.remove('show');
+});
+document.getElementById('exportCopyBtn').addEventListener('click', async ()=>{
+  const rows = funcionariosParaLinhas();
+  const texto = rows.map(r=>r.join('\t')).join('\n');
+  await copiarOuMostrarTexto(texto, 'Copiar equipe');
+});
+// Salva um arquivo deixando a pessoa escolher onde: tenta o seletor nativo
+// de "Salvar como" (Chrome desktop), depois o menu de compartilhar do
+// celular ("Salvar em Arquivos", Google Drive etc.), e só em último caso
+// cai no download direto pra pasta padrão.
+// Copia texto pra área de transferência; se falhar (comum em navegadores
+// embutidos restritos), mostra o texto numa caixa pra copiar manualmente.
+async function copiarOuMostrarTexto(texto, titulo){
+  if(window.AppAndroid){ AppAndroid.copiar(texto); showToast('Copiado! Cole onde precisar.'); return; }
+  try{
+    if(!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('clipboard indisponível');
+    await navigator.clipboard.writeText(texto);
+    showToast('Copiado! Cole onde precisar.');
+    return;
+  }catch(e){
+    console.error('Clipboard falhou, mostrando texto pra copiar manualmente:', e);
+  }
+  document.getElementById('manualCopyTitle').textContent = titulo;
+  const ta = document.getElementById('manualCopyText');
+  ta.value = texto;
+  document.getElementById('manualCopyOverlay').classList.add('show');
+  ta.focus();
+  ta.select();
+}
+document.getElementById('closeManualCopyModal').addEventListener('click', ()=>{
+  document.getElementById('manualCopyOverlay').classList.remove('show');
+});
+document.getElementById('manualCopyRetryBtn').addEventListener('click', async ()=>{
+  try{
+    await navigator.clipboard.writeText(document.getElementById('manualCopyText').value);
+    showToast('Copiado!');
+    document.getElementById('manualCopyOverlay').classList.remove('show');
+  }catch(e){
+    document.getElementById('manualCopyText').select();
+    showToast('Ainda não deu — selecione o texto e copie manualmente.');
+  }
+});
+
+async function salvarArquivo(blob, filename){
+  if(window.AppAndroid){
+    const b64 = await new Promise((ok,erro)=>{
+      const r = new FileReader();
+      r.onload = ()=>ok(r.result.split(',')[1]); r.onerror = ()=>erro(r.error);
+      r.readAsDataURL(blob);
+    });
+    if(!AppAndroid.enviarArquivo(b64, filename, blob.type)) throw new Error('falha ao gravar arquivo');
+    return;
+  }
+  if(window.showSaveFilePicker){
+    try{
+      const handle = await window.showSaveFilePicker({suggestedName: filename});
+      const writable = await handle.createWritable();
+      await writable.write(blob);
+      await writable.close();
+      showToast('Arquivo salvo.');
+      return;
+    }catch(e){
+      if(e.name === 'AbortError') return; // pessoa cancelou o seletor
+      console.error('showSaveFilePicker falhou, tentando outra forma:', e);
+    }
+  }
+  try{
+    const file = new File([blob], filename, {type: blob.type});
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file], title: filename});
+      return;
+    }
+  }catch(e){
+    if(e.name === 'AbortError') return; // pessoa cancelou o compartilhamento
+    console.error('navigator.share falhou, caindo pro download direto:', e);
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+document.getElementById('exportDownloadBtn').addEventListener('click', async ()=>{
+  try{
+    const rows = funcionariosParaLinhas();
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Equipe LH');
+    const arrayBuffer = XLSX.write(wb, {bookType:'xlsx', type:'array'});
+    const blob = new Blob([arrayBuffer], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    await salvarArquivo(blob, 'equipe-lh.xlsx');
+  }catch(e){
+    console.error(e);
+    showToast('Não consegui gerar o arquivo. Tente copiar os dados em vez disso.');
+  }
+});
+
+// ---------- TABS ----------
+document.querySelectorAll('nav.tabs button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ---------- TURNO TOGGLE ----------
+document.getElementById('turnoToggle').addEventListener('click', async ()=>{
+  if(!isEditor()){ showToast('Selecione seu nome em "Responsáveis" para editar.'); return; }
+  state.aberta = !state.aberta;
+  await saveAberta();
+  render();
+});
+
+// ---------- RESPONSAVEL SELECT ----------
+document.getElementById('respSelect').addEventListener('change', e=>{
+  state.editor = e.target.value;
+  localStorage.setItem('lh_editor', state.editor);
+  render();
+});
+
+// ---------- NAVEGAÇÃO DE DATA ----------
+async function goToDate(offsetDays){
+  const d = new Date(viewDateKey()+'T12:00:00');
+  d.setDate(d.getDate()+offsetDays);
+  state.viewDate = d.toISOString().slice(0,10);
+  await ensureEscalaLoaded(state.viewDate);
+  render();
+}
+document.getElementById('prevDayBtn').addEventListener('click', ()=>goToDate(-1));
+document.getElementById('nextDayBtn').addEventListener('click', ()=>goToDate(1));
+document.getElementById('todayBtn').addEventListener('click', async ()=>{
+  state.viewDate = null;
+  await ensureEscalaLoaded(todayKey());
+  render();
+});
+
+// ---------- BACKUP COMPLETO (funciona mesmo se a nuvem falhar) ----------
+function montarBackupJSON(){
+  const backup = {
+    versao: 1,
+    dataExportacao: new Date().toISOString(),
+    funcionarios: state.funcionarios,
+    times: state.times,
+    escala: state.escala,
+    rotacao: state.rotacao,
+    aberta: state.aberta
+  };
+  return JSON.stringify(backup, null, 2);
+}
+function validarBackup(b){
+  if(!b || !Array.isArray(b.funcionarios)) throw new Error('backup sem lista de funcionários');
+}
+async function restaurarBackup(backup){
+  // apaga os dias que não estão no backup, senão eles voltariam ao reabrir o app
+  Object.keys(localStorage).filter(k=>k.startsWith('lh-escala:')).forEach(k=>localStorage.removeItem(k));
+  state.funcionarios = backup.funcionarios;
+  state.escala = backup.escala || {};
+  state.rotacao = backup.rotacao || {};
+  state.aberta = backup.aberta || false;
+  if(Array.isArray(backup.times)) state.times = backup.times; // backups antigos não têm times
+  await saveFuncionarios();
+  await saveRotacao();
+  await saveAberta();
+  await saveTimes();
+  for(const key of Object.keys(state.escala)){
+    await storageSet('lh-escala:'+key, JSON.stringify(state.escala[key]));
+  }
+}
+document.getElementById('backupExportBtn').addEventListener('click', async ()=>{
+  try{
+    const blob = new Blob([montarBackupJSON()], {type:'application/json'});
+    await salvarArquivo(blob, 'backup-lh-'+todayKey()+'.json');
+    document.getElementById('backupNote').textContent = 'Backup salvo. Guarde esse arquivo em local seguro (Google Drive, por exemplo).';
+  }catch(e){
+    console.error(e);
+    showToast('Não consegui gerar o backup.');
+  }
+});
+document.getElementById('backupCopyBtn').addEventListener('click', async ()=>{
+  await copiarOuMostrarTexto(montarBackupJSON(), 'Copiar backup');
+  document.getElementById('backupNote').textContent = 'Cole esse texto em algum lugar seguro (Notas, Google Keep, WhatsApp pra você mesmo) — é assim que você restaura depois.';
+});
+document.getElementById('backupImportPasteBtnTrigger').addEventListener('click', ()=>{
+  if(!isEditor()){ showToast('Selecione seu nome em "Responsáveis" para restaurar um backup.'); return; }
+  document.getElementById('backupPasteText').value = '';
+  document.getElementById('backupPasteOverlay').classList.add('show');
+});
+document.getElementById('closeBackupPasteModal').addEventListener('click', ()=>{
+  document.getElementById('backupPasteOverlay').classList.remove('show');
+});
+document.getElementById('backupPasteConfirmBtn').addEventListener('click', async ()=>{
+  const texto = document.getElementById('backupPasteText').value.trim();
+  if(!texto){ showToast('Cole o texto do backup primeiro.'); return; }
+  try{
+    const backup = JSON.parse(texto);
+    validarBackup(backup);
+    const ok = await confirmDialog('Isso vai substituir os dados atuais pelos do backup colado. Continuar?');
+    if(!ok) return;
+    await restaurarBackup(backup);
+    document.getElementById('backupPasteOverlay').classList.remove('show');
+    render();
+    document.getElementById('backupNote').textContent = 'Backup restaurado com sucesso.';
+    showToast('Backup restaurado!');
+  }catch(err){
+    console.error(err);
+    showToast('Esse texto não parece ser um backup válido.');
+  }
+});
+
+document.getElementById('backupImportBtnTrigger').addEventListener('click', ()=>{
+  if(!isEditor()){ showToast('Selecione seu nome em "Responsáveis" para restaurar um backup.'); return; }
+  document.getElementById('backupImportFile').click();
+});
+document.getElementById('backupImportFile').addEventListener('change', async (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = async (ev)=>{
+    try{
+      const backup = JSON.parse(ev.target.result);
+    validarBackup(backup);
+      const ok = await confirmDialog('Isso vai substituir os dados atuais pelos do backup ('+(backup.dataExportacao||'').slice(0,10)+'). Continuar?');
+      if(!ok) return;
+      await restaurarBackup(backup);
+      render();
+      document.getElementById('backupNote').textContent = 'Backup restaurado com sucesso.';
+      showToast('Backup restaurado!');
+    }catch(err){
+      console.error(err);
+      showToast('Esse arquivo não parece ser um backup válido.');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+// ---------- APP INSTALADO ----------
+// Botão voltar do Android: fecha a janela aberta; devolve false se não havia nenhuma.
+function fecharJanelaAberta(){
+  const abertas = document.querySelectorAll('.overlay.show');
+  if(!abertas.length) return false;
+  const topo = abertas[abertas.length-1];
+  (topo.querySelector('.close-x') || document.getElementById('confirmCancelBtn')).click();
+  return true;
+}
+// App deixado aberto de um dia pro outro: atualiza o "Hoje" ao voltar pra ele.
+document.addEventListener('visibilitychange', async ()=>{
+  if(document.hidden || document.querySelector('.overlay.show')) return;
+  await ensureEscalaLoaded(todayKey());
+  render();
+});
+const ehIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
+if(ehIOS && !navigator.standalone) document.getElementById('instalarBanner').style.display = 'block';
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  navigator.serviceWorker.register('sw.js').catch(e=>console.error('Modo offline indisponível:', e));
+}
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+
+loadState();
+</script>
+</body>
+</html>
