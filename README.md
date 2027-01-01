@@ -1,0 +1,1 @@
+# LH-Escala-Shopee-ldf05
